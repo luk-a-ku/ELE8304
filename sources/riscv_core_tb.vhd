@@ -50,7 +50,27 @@ signal imem_addr_div4 : std_logic_vector(DEPTH-1 downto 0);
 signal dmem_addr_div4 : std_logic_vector(DEPTH-1 downto 0);
 
 constant PERIOD   : time := 10 ns;
-
+constant MEM_READ_DELAY : time := 200 ps;
+signal imem_read_raw : std_logic_vector(31 downto 0);
+signal dmem_read_raw : std_logic_vector(31 downto 0);
+component riscv_core is
+    port (
+        i_rstn       : in  std_logic;
+        i_clk        : in  std_logic;
+        o_imem_en    : out std_logic;
+        o_imem_addr  : out std_logic_vector(8 downto 0);
+        i_imem_read  : in  std_logic_vector(31 downto 0);
+        o_dmem_en    : out std_logic;
+        o_dmem_we    : out std_logic;
+        o_dmem_addr  : out std_logic_vector(8 downto 0);
+        i_dmem_read  : in  std_logic_vector(31 downto 0);
+        o_dmem_write : out std_logic_vector(31 downto 0);
+        i_scan_en    : in  std_logic;
+        i_test_mode  : in  std_logic;
+        i_tdi        : in  std_logic;
+        o_tdo        : out std_logic
+    );
+end component;
 begin
 
 MEM0 : entity work.dpm 
@@ -67,7 +87,7 @@ MEM0 : entity work.dpm
     i_a_we    => '0',            -- Write enable
     i_a_addr  => imem_addr_div4(8 downto 0),     	 -- Address port			
     i_a_write => X"00000000",      	 -- Data write port
-    o_a_read  => imem_read,-- Data read port
+    o_a_read  => imem_read_raw,
     -- Port B
     i_b_clk   => clk,          -- Clock
     i_b_rstn  => rstn,           -- Reset Address
@@ -75,14 +95,15 @@ MEM0 : entity work.dpm
     i_b_we    => dmem_we,                -- Write enable
     i_b_addr  => dmem_addr_div4(8 downto 0),      -- Address port  --Mettre adresse initiale a 1000 kb
     i_b_write => dmem_write,     -- Data write port
-    o_b_read  => dmem_read    	 -- Data read port
+    o_b_read  => dmem_read_raw
 );
-
+imem_read <= transport imem_read_raw after MEM_READ_DELAY;
+dmem_read <= transport dmem_read_raw after MEM_READ_DELAY;
 
 imem_addr_div4 <= imem_addr srl 2;     --the memory is only word adressable and not byte so divide the instruction adress by 4
 dmem_addr_div4 <= dmem_addr srl 2;     
 
-DUT : entity work.riscv_core 
+DUT : riscv_core 
 port map(
 	i_rstn => rstn,
 	i_clk  => clk,
